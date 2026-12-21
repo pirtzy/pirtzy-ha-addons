@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.6
+- Distance calculation runs in parallel with cached addresses, seconds instead of a minute.
+
 ## 1.6.5
 - Fallback geocoder and distance estimate when routing service is unreachable.
 

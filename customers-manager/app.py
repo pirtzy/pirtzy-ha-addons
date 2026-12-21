@@ -30,23 +30,26 @@ def geocode(address):
         return tuple(v) if v else None
     v = None
     try:
-        q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
-        req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
-                                     headers={"User-Agent": "customers-manager-addon/1.6 (Home Assistant add-on)"})
-        time.sleep(1.1)
-        with urllib.request.urlopen(req, timeout=15) as r:
-            res = json.load(r)
-        v = [float(res[0]["lon"]), float(res[0]["lat"])] if res else None
-    except Exception:
-        v = None
-    if not v:
         q = urllib.parse.urlencode({"q": address + ", Israel", "limit": 1})
         req = urllib.request.Request("https://photon.komoot.io/api/?" + q,
                                      headers={"User-Agent": "customers-manager-addon/1.6"})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=10) as r:
             res = json.load(r)
         feats = res.get("features") or []
         v = feats[0]["geometry"]["coordinates"] if feats else None
+    except Exception:
+        v = None
+    if not v:
+        try:
+            q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
+            req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
+                                         headers={"User-Agent": "customers-manager-addon/1.6 (Home Assistant add-on)"})
+            time.sleep(1.1)
+            with urllib.request.urlopen(req, timeout=15) as r:
+                res = json.load(r)
+            v = [float(res[0]["lon"]), float(res[0]["lat"])] if res else None
+        except Exception:
+            v = None
     if v:
         cache[address] = v; save(GEOCACHE, cache)
     return tuple(v) if v else None
@@ -72,18 +75,28 @@ def driving_km(a, b):
     return round(6371 * 2 * math.asin(math.sqrt(h)) * 1.3, 1)
 
 def refresh_distances():
+    from concurrent.futures import ThreadPoolExecutor
     settings = load(SETTINGS, DEFAULT_SETTINGS)
     items = load(DATA, SEED)
-    for c in items:
-        for key in ("home", "work"):
-            for attempt in range(2):
-                try:
-                    km = driving_km(settings.get(key, ""), c.get("address", ""))
-                except Exception:
-                    km = None
-                if km is not None:
-                    break
-                time.sleep(1)
+    # Warm the geocode cache for home/work once, then compute in parallel.
+    for key in ("home", "work"):
+        try:
+            geocode(settings.get(key, ""))
+        except Exception:
+            pass
+    def job(args):
+        c, key = args
+        for attempt in range(2):
+            try:
+                km = driving_km(settings.get(key, ""), c.get("address", ""))
+            except Exception:
+                km = None
+            if km is not None:
+                return c, key, km
+        return c, key, None
+    tasks = [(c, key) for c in items for key in ("home", "work")]
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for c, key, km in ex.map(job, tasks):
             if km is not None or not c.get(key + "_km"):
                 c[key + "_km"] = km
     save(DATA, items)
