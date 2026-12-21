@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.9
+- Export downloads a file on desktop browsers; share/clipboard on mobile.
+
 ## 1.6.8
 - Automatic backup to /share/customers-manager/customers.json on every change, accessible via Samba/File editor and included in HA backups of the share folder.
 

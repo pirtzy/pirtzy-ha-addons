@@ -221,6 +221,9 @@ function add(){const body={action:'add',name:n.value,address:a.value,notes:notes
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
 
 async function exportData(){const text=JSON.stringify({clients,settings},null,2);
+ const isMobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+ if(!isMobile){const blob=new Blob([text],{type:'application/json'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='customers.json';a.click();URL.revokeObjectURL(a.href);return}
  if(navigator.share){try{await navigator.share({title:'customers.json',text});return}catch(e){if(e.name==='AbortError')return}}
  try{await navigator.clipboard.writeText(text);alert('הייצוא הועתק, אפשר להדביק אותו כקובץ JSON');return}catch(e){}
  const w=window.open('','_blank');if(w){w.document.write('<pre>'+text.replace(/</g,'&lt;')+'</pre>');w.document.close()}
