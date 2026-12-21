@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+import json, os, uuid, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse
+
+DATA = "/data/clients.json"
+SETTINGS = "/data/settings.json"
+SEED = []
+DEFAULT_SETTINGS = {"name": "", "phone": "", "email": "",
+                    "home": "", "work": ""}
+
+def load(path, default):
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    return default
+
+def save(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def geocode(address):
+    if not address:
+        return None
+    q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
+    req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
+                                 headers={"User-Agent": "ha-clients-addon/1.1"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        res = json.load(r)
+    return (float(res[0]["lon"]), float(res[0]["lat"])) if res else None
+
+def driving_km(a, b):
+    pa, pb = geocode(a), geocode(b)
+    if not pa or not pb:
+        return None
+    url = f"https://router.project-osrm.org/route/v1/driving/{pa[0]},{pa[1]};{pb[0]},{pb[1]}?overview=false"
+    req = urllib.request.Request(url, headers={"User-Agent": "ha-clients-addon/1.1"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        res = json.load(r)
+    routes = res.get("routes") or []
+    return round(routes[0]["distance"] / 1000, 1) if routes else None
+
+def refresh_distances():
+    settings = load(SETTINGS, DEFAULT_SETTINGS)
+    items = load(DATA, SEED)
+    for c in items:
+        for key in ("home", "work"):
+            try:
+                c[key + "_km"] = driving_km(settings.get(key, ""), c.get("address", ""))
+            except Exception:
+                c[key + "_km"] = None
+    save(DATA, items)
+    return items
+
+HTML = """<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>לקוחות</title>
+<style>
+:root{--bg:#f4f6f8;--surface:#fff;--text:#17202a;--muted:#5d6d7e;--border:#d5dbdb;--accent:#0288d1;--link:#0277bd}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#111;--surface:#1c1c1c;--text:#eee;--muted:#aaa;--border:#444;--accent:#03a9f4;--link:#4fc3f7}}
+:root[data-theme=light]{--bg:#f4f6f8;--surface:#fff;--text:#17202a;--muted:#5d6d7e;--border:#d5dbdb;--accent:#0288d1;--link:#0277bd}
+:root[data-theme=dark]{--bg:#111;--surface:#1c1c1c;--text:#eee;--muted:#aaa;--border:#444;--accent:#03a9f4;--link:#4fc3f7}
+:root[data-theme=blue]{--bg:#eaf2fb;--surface:#fff;--text:#102a43;--muted:#486581;--border:#bcccdc;--accent:#1565c0;--link:#0d47a1}
+:root[data-theme=green]{--bg:#eaf7ee;--surface:#fff;--text:#123524;--muted:#4c6b58;--border:#b7d8c2;--accent:#2e7d32;--link:#1b5e20}
+:root[data-theme=purple]{--bg:#f3eafa;--surface:#fff;--text:#2c1a4d;--muted:#65527f;--border:#d3bdf0;--accent:#7b1fa2;--link:#6a1b9a}
+body{font-family:system-ui;background:var(--bg);color:var(--text);margin:0;padding:16px}
+input,textarea,button,select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);width:100%;box-sizing:border-box;margin:4px 0}
+button{background:var(--accent);color:#fff;border:0;cursor:pointer;width:auto;padding:10px 18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin:10px 0;cursor:pointer}
+a{color:var(--link)}.muted{color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.top select{width:auto}
+</style>
+<script>const savedTheme=localStorage.getItem('customers-theme');if(savedTheme&&savedTheme!=='system')document.documentElement.dataset.theme=savedTheme;</script>
+</head><body>
+<div class="top"><h1 data-i18n="title">לקוחות</h1><div><label><span data-i18n="theme">ערכת נושא</span>
+<select id="theme" onchange="setTheme(this.value)">
+<option value="system">מערכת</option><option value="light">יום</option><option value="dark">לילה</option>
+<option value="blue">כחול</option><option value="green">ירוק</option><option value="purple">סגול</option>
+</select></label> <label><span data-i18n="language">שפה</span><select id="lang" onchange="setLang(this.value)"><option value="he">עברית</option><option value="en">English</option></select></label></div></div>
+<details><summary data-i18n="myDetails">הפרטים שלי</summary>
+<input id="sname" data-ph="name" placeholder="שם"><input id="sphone" data-ph="phone" placeholder="טלפון">
+<input id="semail" data-ph="email" placeholder="אימייל"><input id="shome" data-ph="homeAddress" placeholder="כתובת בית">
+<input id="swork" data-ph="workAddress" placeholder="כתובת עבודה">
+<button onclick="saveSettings()" data-i18n="saveDistances">שמור ועדכן מרחקים</button></details>
+<input id="q" data-ph="search" placeholder="חיפוש לקוח" oninput="render()">
+<div id="list"></div><div id="detail"></div>
+<h2 data-i18n="newClient">לקוח חדש</h2><input id="n" data-ph="company" placeholder="שם החברה"><input id="a" data-ph="address" placeholder="כתובת">
+<textarea id="notes" data-ph="notes" placeholder="הערות"></textarea><button onclick="add()" data-i18n="addClient">הוסף לקוח</button>
+<script>
+let clients=[],settings={};
+document.getElementById('theme').value=localStorage.getItem('customers-theme')||'system';
+function setTheme(v){localStorage.setItem('customers-theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v}
+const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
+en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
+let lang=localStorage.getItem('customers-lang')||'he';
+function tr(k){return I18N[lang][k]||k}
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=tr('title');
+ document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=tr(e.dataset.i18n));
+ document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=tr(e.dataset.ph));
+ const th=document.getElementById('theme');['system','day','night','blue','green','purple'].forEach((k,i)=>th.options[i].textContent=tr(k));
+ document.getElementById('lang').value=lang;render()}
+function setLang(v){lang=v;localStorage.setItem('customers-lang',v);applyLang()}
+async function load(){const d=await (await fetch('api/clients')).json();clients=d.clients;settings=d.settings;
+ sname.value=settings.name||'';sphone.value=settings.phone||'';semail.value=settings.email||'';
+ shome.value=settings.home||'';swork.value=settings.work||'';render()}
+function dist(c){const f=(label,km,from)=>km==null?`${label}: ${tr('missingAddress')}`:
+ `${label}: ${km} ${tr('km')} (${(km*2).toFixed(1)} ${tr('roundTrip')}) <a target="_blank" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(c.address)}">${tr('route')}</a>`;
+ return `<div class="muted">${f(tr('fromHome'),c.home_km,settings.home)}<br>${f(tr('fromWork'),c.work_km,settings.work)}</div>`}
+function render(){const q=document.getElementById('q').value;
+ document.getElementById('list').innerHTML=clients.filter(c=>c.name.includes(q))
+ .map(c=>`<div class="card" onclick="show('${c.id}')"><b>${c.name}</b><div class="muted">${c.address||''} · ${(c.contacts||[]).length} ${tr('contacts')}</div>${dist(c)}</div>`).join('')}
+function show(id){const c=clients.find(x=>x.id===id);
+ document.getElementById('detail').innerHTML=`<div class="card"><h2>${c.name}</h2>
+ <p>${c.address||tr('unknownAddress')}</p>${dist(c)}<p>${c.notes||''}</p>
+ ${(c.contacts||[]).map(p=>`<p><b>${p.name}</b> ${p.role||''}<br><a href="tel:${p.phone}">${p.phone||''}</a> ${p.email||''}</p>`).join('')}
+ <h3>${tr('updateAddress')}</h3><input id="na" value="${c.address||''}" placeholder="${tr('address')}">
+ <button onclick="setAddress('${c.id}')">${tr('saveDistance')}</button>
+ <h3>${tr('newContact')}</h3><input id="cn" placeholder="${tr('name')}"><input id="cr" placeholder="${tr('role')}">
+ <input id="cp" placeholder="${tr('phone')}"><input id="ce" placeholder="${tr('email')}">
+ <button onclick="addContact('${c.id}')">${tr('addContact')}</button>
+ <button onclick="del('${c.id}')" style="background:#c62828">${tr('deleteClient')}</button></div>`}
+async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});load()}
+function saveSettings(){post({action:'settings',settings:{name:sname.value,phone:sphone.value,email:semail.value,home:shome.value,work:swork.value}})}
+function add(){post({action:'add',name:n.value,address:a.value,notes:notes.value})}
+function setAddress(id){post({action:'address',id,address:na.value})}
+function addContact(id){post({action:'contact',id,contact:{name:cn.value,role:cr.value,phone:cp.value,email:ce.value}})}
+function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
+applyLang();load();
+</script></body></html>"""
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if urlparse(self.path).path.endswith("/api/clients"):
+            body = json.dumps({"clients": load(DATA, SEED),
+                               "settings": load(SETTINGS, DEFAULT_SETTINGS)},
+                              ensure_ascii=False).encode()
+            ctype = "application/json; charset=utf-8"
+        else:
+            body, ctype = HTML.encode(), "text/html; charset=utf-8"
+        self.send_response(200); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        items = load(DATA, SEED)
+        action = data.get("action")
+        if action == "settings":
+            save(SETTINGS, data["settings"]); refresh_distances()
+        elif action == "add" and data.get("name"):
+            items.append({"id": uuid.uuid4().hex[:8], "name": data["name"],
+                          "address": data.get("address", ""), "notes": data.get("notes", ""), "contacts": []})
+            save(DATA, items); refresh_distances()
+        elif action == "address":
+            for c in items:
+                if c["id"] == data.get("id"):
+                    c["address"] = data.get("address", "")
+            save(DATA, items); refresh_distances()
+        elif action == "contact":
+            for c in items:
+                if c["id"] == data.get("id"):
+                    c.setdefault("contacts", []).append(data["contact"])
+            save(DATA, items)
+        elif action == "delete":
+            save(DATA, [c for c in items if c["id"] != data.get("id")])
+        body = b"{}"; self.send_response(200)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", "2")
+        self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a):
+        pass
+
+if __name__ == "__main__":
+    save(DATA, load(DATA, SEED)); save(SETTINGS, load(SETTINGS, DEFAULT_SETTINGS))
+    HTTPServer(("0.0.0.0", 8099), H).serve_forever()
