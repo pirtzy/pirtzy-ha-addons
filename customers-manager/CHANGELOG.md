@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.4
+- Cache geocoding and retry distance calculation; keep previous distance on failure.
+
 ## 1.6.3
 - Contacts show name, phone and email on separate labeled lines.
 - Clearer separation between customer cards and contacts.

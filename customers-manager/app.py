@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, os, uuid, urllib.parse, urllib.request
+import json, os, time, uuid, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
@@ -20,15 +20,24 @@ def save(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+GEOCACHE = "/data/geocache.json"
 def geocode(address):
     if not address:
         return None
+    cache = load(GEOCACHE, {})
+    if address in cache:
+        v = cache[address]
+        return tuple(v) if v else None
     q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
     req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
-                                 headers={"User-Agent": "ha-clients-addon/1.1"})
-    with urllib.request.urlopen(req, timeout=10) as r:
+                                 headers={"User-Agent": "customers-manager-addon/1.6 (Home Assistant add-on)"})
+    time.sleep(1.1)
+    with urllib.request.urlopen(req, timeout=15) as r:
         res = json.load(r)
-    return (float(res[0]["lon"]), float(res[0]["lat"])) if res else None
+    v = [float(res[0]["lon"]), float(res[0]["lat"])] if res else None
+    if v:
+        cache[address] = v; save(GEOCACHE, cache)
+    return tuple(v) if v else None
 
 def driving_km(a, b):
     pa, pb = geocode(a), geocode(b)
@@ -46,10 +55,16 @@ def refresh_distances():
     items = load(DATA, SEED)
     for c in items:
         for key in ("home", "work"):
-            try:
-                c[key + "_km"] = driving_km(settings.get(key, ""), c.get("address", ""))
-            except Exception:
-                c[key + "_km"] = None
+            for attempt in range(2):
+                try:
+                    km = driving_km(settings.get(key, ""), c.get("address", ""))
+                except Exception:
+                    km = None
+                if km is not None:
+                    break
+                time.sleep(1)
+            if km is not None or not c.get(key + "_km"):
+                c[key + "_km"] = km
     save(DATA, items)
     return items
 
@@ -114,8 +129,8 @@ a{color:var(--link)}.muted{color:var(--muted)}
 let clients=[],settings={};
 document.getElementById('theme').value=localStorage.getItem('customers-theme')||'system';
 function setTheme(v){localStorage.setItem('customers-theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v}
-const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',edit:'ערוך',save:'שמור',editClient:'ערוך לקוח',editContact:'ערוך איש קשר',deleteContact:'מחק איש קשר',confirmDeleteContact:'למחוק את איש הקשר?',importData:'ייבוא',exportData:'ייצוא',importDone:'הייבוא הושלם',importError:'קובץ לא תקין',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
-en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',edit:'Edit',save:'Save',editClient:'Edit customer',editContact:'Edit contact',deleteContact:'Delete contact',confirmDeleteContact:'Delete this contact?',importData:'Import',exportData:'Export',importDone:'Import completed',importError:'Invalid file',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
+const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',noDistance:'מרחק לא חושב, שמור שוב בפרטים שלי',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',edit:'ערוך',save:'שמור',editClient:'ערוך לקוח',editContact:'ערוך איש קשר',deleteContact:'מחק איש קשר',confirmDeleteContact:'למחוק את איש הקשר?',importData:'ייבוא',exportData:'ייצוא',importDone:'הייבוא הושלם',importError:'קובץ לא תקין',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
+en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',noDistance:'distance not calculated, save My details again',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',edit:'Edit',save:'Save',editClient:'Edit customer',editContact:'Edit contact',deleteContact:'Delete contact',confirmDeleteContact:'Delete this contact?',importData:'Import',exportData:'Export',importDone:'Import completed',importError:'Invalid file',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
 let lang=localStorage.getItem('customers-lang')||'he';
 function tr(k){return I18N[lang][k]||k}
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=tr('title');
@@ -127,7 +142,7 @@ function setLang(v){lang=v;localStorage.setItem('customers-lang',v);applyLang()}
 async function load(){const d=await (await fetch('api/clients?t='+Date.now(),{cache:'no-store'})).json();clients=d.clients;settings=d.settings;
  sname.value=settings.name||'';sphone.value=settings.phone||'';semail.value=settings.email||'';
  shome.value=settings.home||'';swork.value=settings.work||'';render()}
-function dist(c){const f=(label,km,from)=>km==null?`${label}: ${tr('missingAddress')}`:
+function dist(c){const f=(label,km,from)=>km==null?`${label}: ${(!c.address||!from)?tr('missingAddress'):tr('noDistance')}`:
  `${label}: ${km} ${tr('km')} (${(km*2).toFixed(1)} ${tr('roundTrip')}) <a target="_blank" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(c.address)}">${tr('route')}</a>`;
  return `<div class="muted">${f(tr('fromHome'),c.home_km,settings.home)}<br>${f(tr('fromWork'),c.work_km,settings.work)}</div>`}
 let openId=null;
