@@ -211,8 +211,11 @@ function saveSettings(){post({action:'settings',settings:{name:sname.value,phone
 function add(){const body={action:'add',name:n.value,address:a.value,notes:notes.value};document.getElementById('newDlg').close();n.value='';a.value='';notes.value='';post(body)}
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
 
-function exportData(){const blob=new Blob([JSON.stringify({clients,settings},null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='customers.json';a.click();URL.revokeObjectURL(a.href)}
+async function exportData(){const text=JSON.stringify({clients,settings},null,2);
+ if(navigator.share){try{await navigator.share({title:'customers.json',text});return}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text);alert('הייצוא הועתק, אפשר להדביק אותו כקובץ JSON');return}catch(e){}
+ const w=window.open('','_blank');if(w){w.document.write('<pre>'+text.replace(/</g,'&lt;')+'</pre>');w.document.close()}
+ else alert(text)}
 async function importData(input){const file=input.files[0];input.value='';if(!file)return;
  try{const data=JSON.parse(await file.text());const list=Array.isArray(data)?data:(data.clients||data.customers);
   if(!Array.isArray(list))throw new Error('bad');

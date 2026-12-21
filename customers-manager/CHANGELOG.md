@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.7
+- Export works in the Home Assistant mobile app via share sheet or clipboard, since blob downloads are blocked there.
+
 ## 1.6.6
 - Distance calculation runs in parallel with cached addresses, seconds instead of a minute.
 
