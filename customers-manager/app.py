@@ -86,14 +86,12 @@ a{color:var(--link)}.muted{color:var(--muted)}
 <input id="sname" data-ph="name" placeholder="שם"><input id="sphone" data-ph="phone" placeholder="טלפון">
 <input id="semail" data-ph="email" placeholder="אימייל"><input id="shome" data-ph="homeAddress" placeholder="כתובת בית">
 <input id="swork" data-ph="workAddress" placeholder="כתובת עבודה">
-<button onclick="saveSettings()" data-i18n="saveDistances">שמור ועדכן מרחקים</button>
-<h3>ייבוא / ייצוא</h3>
-<textarea id="importText" placeholder="הדבק כאן JSON לייבוא לקוחות"></textarea>
-<button onclick="importClients()">ייבא לקוחות</button>
-<button class="secondary" onclick="exportClients()">ייצא JSON</button>
-<div id="importMsg" class="muted"></div></details>
+<button onclick="saveSettings()" data-i18n="saveDistances">שמור ועדכן מרחקים</button></details>
 <input id="q" data-ph="search" placeholder="חיפוש לקוח" oninput="render()">
 <button onclick="document.getElementById('newDlg').showModal()" data-i18n="addClient">הוסף לקוח</button>
+<button class="secondary" onclick="document.getElementById('importFile').click()" data-i18n="importData">ייבוא</button>
+<button class="secondary" onclick="exportData()" data-i18n="exportData">ייצוא</button>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)">
 <div id="list"></div>
 <dialog id="newDlg"><h2 data-i18n="newClient">לקוח חדש</h2>
 <input id="n" data-ph="company" placeholder="שם החברה"><input id="a" data-ph="address" placeholder="כתובת">
@@ -114,8 +112,8 @@ a{color:var(--link)}.muted{color:var(--muted)}
 let clients=[],settings={};
 document.getElementById('theme').value=localStorage.getItem('customers-theme')||'system';
 function setTheme(v){localStorage.setItem('customers-theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v}
-const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',edit:'ערוך',save:'שמור',editClient:'ערוך לקוח',editContact:'ערוך איש קשר',deleteContact:'מחק איש קשר',confirmDeleteContact:'למחוק את איש הקשר?',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
-en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',edit:'Edit',save:'Save',editClient:'Edit customer',editContact:'Edit contact',deleteContact:'Delete contact',confirmDeleteContact:'Delete this contact?',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
+const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',edit:'ערוך',save:'שמור',editClient:'ערוך לקוח',editContact:'ערוך איש קשר',deleteContact:'מחק איש קשר',confirmDeleteContact:'למחוק את איש הקשר?',importData:'ייבוא',exportData:'ייצוא',importDone:'הייבוא הושלם',importError:'קובץ לא תקין',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
+en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',edit:'Edit',save:'Save',editClient:'Edit customer',editContact:'Edit contact',deleteContact:'Delete contact',confirmDeleteContact:'Delete this contact?',importData:'Import',exportData:'Export',importDone:'Import completed',importError:'Invalid file',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
 let lang=localStorage.getItem('customers-lang')||'he';
 function tr(k){return I18N[lang][k]||k}
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=tr('title');
@@ -156,13 +154,17 @@ function saveContact(){const contact={name:cn.value,role:cr.value,phone:cp.value
  document.getElementById('contactDlg').close();post(body)}
 function delContact(id,i){if(confirm(tr('confirmDeleteContact')))post({action:'delete_contact',id,index:i})}
 async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});load()}
-async function importClients(){let data;try{data=JSON.parse(importText.value)}catch(e){importMsg.textContent='JSON לא תקין';return}
- const r=await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',data})});
- const j=await r.json();importMsg.textContent=`יובאו ${j.imported||0} לקוחות, עודכנו ${j.updated||0}`;load()}
-function exportClients(){importText.value=JSON.stringify({settings,clients},null,2);importText.select()}
 function saveSettings(){post({action:'settings',settings:{name:sname.value,phone:sphone.value,email:semail.value,home:shome.value,work:swork.value}})}
 function add(){const body={action:'add',name:n.value,address:a.value,notes:notes.value};document.getElementById('newDlg').close();n.value='';a.value='';notes.value='';post(body)}
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
+
+function exportData(){const blob=new Blob([JSON.stringify({clients,settings},null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='customers.json';a.click();URL.revokeObjectURL(a.href)}
+async function importData(input){const file=input.files[0];input.value='';if(!file)return;
+ try{const data=JSON.parse(await file.text());const list=Array.isArray(data)?data:(data.clients||data.customers);
+  if(!Array.isArray(list))throw new Error('bad');
+  await post({action:'import',clients:list,settings:data.settings||null});alert(tr('importDone'))}
+ catch(e){alert(tr('importError'))}}
 applyLang();load();
 </script></body></html>"""
 
@@ -214,44 +216,30 @@ class H(BaseHTTPRequestHandler):
                 if c["id"] == data.get("id") and 0 <= data.get("index", -1) < len(c.get("contacts", [])):
                     del c["contacts"][data["index"]]
             save(DATA, items)
+        elif action == "import":
+            existing = {(c.get("name", ""), c.get("address", "")): c for c in items}
+            for nc in data.get("clients", []):
+                if not isinstance(nc, dict) or not nc.get("name"):
+                    continue
+                key = (nc["name"], nc.get("address", ""))
+                contacts = [c for c in nc.get("contacts", []) if isinstance(c, dict) and c.get("name")]
+                if key in existing:
+                    have = {(c.get("name", ""), c.get("phone", "")) for c in existing[key].get("contacts", [])}
+                    existing[key].setdefault("contacts", []).extend(
+                        c for c in contacts if (c.get("name", ""), c.get("phone", "")) not in have)
+                    if nc.get("notes") and not existing[key].get("notes"):
+                        existing[key]["notes"] = nc["notes"]
+                else:
+                    item = {"id": uuid.uuid4().hex[:8], "name": nc["name"],
+                            "address": nc.get("address", ""), "notes": nc.get("notes", ""),
+                            "contacts": contacts}
+                    items.append(item); existing[key] = item
+            save(DATA, items)
+            if isinstance(data.get("settings"), dict):
+                save(SETTINGS, data["settings"])
+            refresh_distances()
         elif action == "delete":
             save(DATA, [c for c in items if c["id"] != data.get("id")])
-        elif action == "import":
-            payload = data.get("data") or {}
-            incoming = payload.get("clients") if isinstance(payload, dict) else payload
-            imported = updated = 0
-            if isinstance(payload, dict) and payload.get("settings"):
-                cur = load(SETTINGS, DEFAULT_SETTINGS)
-                for k, v in payload["settings"].items():
-                    if v:
-                        cur[k] = v
-                save(SETTINGS, cur)
-            for inc in incoming or []:
-                if not inc.get("name"):
-                    continue
-                match = next((c for c in items if c.get("name") == inc["name"]), None)
-                contacts = [{"name": p.get("name", ""), "role": p.get("role") or p.get("org", ""),
-                             "phone": p.get("phone", ""), "email": p.get("email", "")}
-                            for p in inc.get("contacts", [])]
-                if match is None:
-                    items.append({"id": uuid.uuid4().hex[:8], "name": inc["name"],
-                                  "address": inc.get("address", ""), "notes": inc.get("notes", ""),
-                                  "contacts": contacts})
-                    imported += 1
-                else:
-                    if inc.get("address"):
-                        match["address"] = inc["address"]
-                    if inc.get("notes"):
-                        match["notes"] = inc["notes"]
-                    existing = {(p.get("name"), p.get("phone")) for p in match.get("contacts", [])}
-                    for p in contacts:
-                        if (p["name"], p["phone"]) not in existing:
-                            match.setdefault("contacts", []).append(p)
-                    updated += 1
-            save(DATA, items); refresh_distances()
-            body = json.dumps({"imported": imported, "updated": updated}).encode()
-            self.send_response(200); self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         body = b"{}"; self.send_response(200)
         self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", "2")
         self.end_headers(); self.wfile.write(body)

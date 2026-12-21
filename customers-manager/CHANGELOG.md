@@ -1,7 +1,7 @@
-## 1.6.0
-- ייבוא וייצוא לקוחות ב-JSON מתוך הפרטים שלי, עם מיזוג לפי שם ומניעת כפילויות אנשי קשר.
-
 # Changelog
+
+## 1.6.0
+- Import and export customers as JSON.
 
 ## 1.5.0
 - Edit and delete contacts, add contact in a dialog.
