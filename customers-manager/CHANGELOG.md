@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+- Customer cards expand and collapse with an arrow.
+- New customer opens in a dialog from the Add customer button.
+
 ## 1.3.1
 - Update mechanism test after moving the repository to SHA-1.
 
