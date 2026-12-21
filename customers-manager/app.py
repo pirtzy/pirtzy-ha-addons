@@ -86,7 +86,12 @@ a{color:var(--link)}.muted{color:var(--muted)}
 <input id="sname" data-ph="name" placeholder="שם"><input id="sphone" data-ph="phone" placeholder="טלפון">
 <input id="semail" data-ph="email" placeholder="אימייל"><input id="shome" data-ph="homeAddress" placeholder="כתובת בית">
 <input id="swork" data-ph="workAddress" placeholder="כתובת עבודה">
-<button onclick="saveSettings()" data-i18n="saveDistances">שמור ועדכן מרחקים</button></details>
+<button onclick="saveSettings()" data-i18n="saveDistances">שמור ועדכן מרחקים</button>
+<h3>ייבוא / ייצוא</h3>
+<textarea id="importText" placeholder="הדבק כאן JSON לייבוא לקוחות"></textarea>
+<button onclick="importClients()">ייבא לקוחות</button>
+<button class="secondary" onclick="exportClients()">ייצא JSON</button>
+<div id="importMsg" class="muted"></div></details>
 <input id="q" data-ph="search" placeholder="חיפוש לקוח" oninput="render()">
 <button onclick="document.getElementById('newDlg').showModal()" data-i18n="addClient">הוסף לקוח</button>
 <div id="list"></div>
@@ -151,6 +156,10 @@ function saveContact(){const contact={name:cn.value,role:cr.value,phone:cp.value
  document.getElementById('contactDlg').close();post(body)}
 function delContact(id,i){if(confirm(tr('confirmDeleteContact')))post({action:'delete_contact',id,index:i})}
 async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});load()}
+async function importClients(){let data;try{data=JSON.parse(importText.value)}catch(e){importMsg.textContent='JSON לא תקין';return}
+ const r=await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'import',data})});
+ const j=await r.json();importMsg.textContent=`יובאו ${j.imported||0} לקוחות, עודכנו ${j.updated||0}`;load()}
+function exportClients(){importText.value=JSON.stringify({settings,clients},null,2);importText.select()}
 function saveSettings(){post({action:'settings',settings:{name:sname.value,phone:sphone.value,email:semail.value,home:shome.value,work:swork.value}})}
 function add(){const body={action:'add',name:n.value,address:a.value,notes:notes.value};document.getElementById('newDlg').close();n.value='';a.value='';notes.value='';post(body)}
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
@@ -207,6 +216,42 @@ class H(BaseHTTPRequestHandler):
             save(DATA, items)
         elif action == "delete":
             save(DATA, [c for c in items if c["id"] != data.get("id")])
+        elif action == "import":
+            payload = data.get("data") or {}
+            incoming = payload.get("clients") if isinstance(payload, dict) else payload
+            imported = updated = 0
+            if isinstance(payload, dict) and payload.get("settings"):
+                cur = load(SETTINGS, DEFAULT_SETTINGS)
+                for k, v in payload["settings"].items():
+                    if v:
+                        cur[k] = v
+                save(SETTINGS, cur)
+            for inc in incoming or []:
+                if not inc.get("name"):
+                    continue
+                match = next((c for c in items if c.get("name") == inc["name"]), None)
+                contacts = [{"name": p.get("name", ""), "role": p.get("role") or p.get("org", ""),
+                             "phone": p.get("phone", ""), "email": p.get("email", "")}
+                            for p in inc.get("contacts", [])]
+                if match is None:
+                    items.append({"id": uuid.uuid4().hex[:8], "name": inc["name"],
+                                  "address": inc.get("address", ""), "notes": inc.get("notes", ""),
+                                  "contacts": contacts})
+                    imported += 1
+                else:
+                    if inc.get("address"):
+                        match["address"] = inc["address"]
+                    if inc.get("notes"):
+                        match["notes"] = inc["notes"]
+                    existing = {(p.get("name"), p.get("phone")) for p in match.get("contacts", [])}
+                    for p in contacts:
+                        if (p["name"], p["phone"]) not in existing:
+                            match.setdefault("contacts", []).append(p)
+                    updated += 1
+            save(DATA, items); refresh_distances()
+            body = json.dumps({"imported": imported, "updated": updated}).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         body = b"{}"; self.send_response(200)
         self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", "2")
         self.end_headers(); self.wfile.write(body)
