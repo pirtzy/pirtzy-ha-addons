@@ -122,7 +122,7 @@ function applyLang(){document.documentElement.lang=lang;document.documentElement
  const th=document.getElementById('theme');['system','day','night','blue','green','purple'].forEach((k,i)=>th.options[i].textContent=tr(k));
  document.getElementById('lang').value=lang;render()}
 function setLang(v){lang=v;localStorage.setItem('customers-lang',v);applyLang()}
-async function load(){const d=await (await fetch('api/clients')).json();clients=d.clients;settings=d.settings;
+async function load(){const d=await (await fetch('api/clients?t='+Date.now(),{cache:'no-store'})).json();clients=d.clients;settings=d.settings;
  sname.value=settings.name||'';sphone.value=settings.phone||'';semail.value=settings.email||'';
  shome.value=settings.home||'';swork.value=settings.work||'';render()}
 function dist(c){const f=(label,km,from)=>km==null?`${label}: ${tr('missingAddress')}`:
@@ -153,7 +153,7 @@ function saveContact(){const contact={name:cn.value,role:cr.value,phone:cp.value
  const body=contactIndex>=0?{action:'edit_contact',id:contactClientId,index:contactIndex,contact}:{action:'contact',id:contactClientId,contact};
  document.getElementById('contactDlg').close();post(body)}
 function delContact(id,i){if(confirm(tr('confirmDeleteContact')))post({action:'delete_contact',id,index:i})}
-async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});load()}
+async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await load()}
 function saveSettings(){post({action:'settings',settings:{name:sname.value,phone:sphone.value,email:semail.value,home:shome.value,work:swork.value}})}
 function add(){const body={action:'add',name:n.value,address:a.value,notes:notes.value};document.getElementById('newDlg').close();n.value='';a.value='';notes.value='';post(body)}
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}

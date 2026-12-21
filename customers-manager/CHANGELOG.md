@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.2
+- Customer list refreshes immediately after adding or editing, without manual reload.
+
 ## 1.6.1
 - Disable page caching so interface updates show immediately.
 
