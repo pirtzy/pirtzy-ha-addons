@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, os, time, uuid, urllib.parse, urllib.request
+import json, math, os, time, uuid, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
@@ -28,13 +28,25 @@ def geocode(address):
     if address in cache:
         v = cache[address]
         return tuple(v) if v else None
-    q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
-    req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
-                                 headers={"User-Agent": "customers-manager-addon/1.6 (Home Assistant add-on)"})
-    time.sleep(1.1)
-    with urllib.request.urlopen(req, timeout=15) as r:
-        res = json.load(r)
-    v = [float(res[0]["lon"]), float(res[0]["lat"])] if res else None
+    v = None
+    try:
+        q = urllib.parse.urlencode({"q": address + ", ישראל", "format": "json", "limit": 1})
+        req = urllib.request.Request("https://nominatim.openstreetmap.org/search?" + q,
+                                     headers={"User-Agent": "customers-manager-addon/1.6 (Home Assistant add-on)"})
+        time.sleep(1.1)
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.load(r)
+        v = [float(res[0]["lon"]), float(res[0]["lat"])] if res else None
+    except Exception:
+        v = None
+    if not v:
+        q = urllib.parse.urlencode({"q": address + ", Israel", "limit": 1})
+        req = urllib.request.Request("https://photon.komoot.io/api/?" + q,
+                                     headers={"User-Agent": "customers-manager-addon/1.6"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.load(r)
+        feats = res.get("features") or []
+        v = feats[0]["geometry"]["coordinates"] if feats else None
     if v:
         cache[address] = v; save(GEOCACHE, cache)
     return tuple(v) if v else None
@@ -43,12 +55,21 @@ def driving_km(a, b):
     pa, pb = geocode(a), geocode(b)
     if not pa or not pb:
         return None
-    url = f"https://router.project-osrm.org/route/v1/driving/{pa[0]},{pa[1]};{pb[0]},{pb[1]}?overview=false"
-    req = urllib.request.Request(url, headers={"User-Agent": "ha-clients-addon/1.1"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        res = json.load(r)
-    routes = res.get("routes") or []
-    return round(routes[0]["distance"] / 1000, 1) if routes else None
+    try:
+        url = f"https://router.project-osrm.org/route/v1/driving/{pa[0]},{pa[1]};{pb[0]},{pb[1]}?overview=false"
+        req = urllib.request.Request(url, headers={"User-Agent": "customers-manager-addon/1.6"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.load(r)
+        routes = res.get("routes") or []
+        if routes:
+            return round(routes[0]["distance"] / 1000, 1)
+    except Exception:
+        pass
+    # Fallback: straight-line distance with a road factor, so a number still shows.
+    lat1, lat2 = math.radians(pa[1]), math.radians(pb[1])
+    dlat, dlon = lat2 - lat1, math.radians(pb[0] - pa[0])
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return round(6371 * 2 * math.asin(math.sqrt(h)) * 1.3, 1)
 
 def refresh_distances():
     settings = load(SETTINGS, DEFAULT_SETTINGS)

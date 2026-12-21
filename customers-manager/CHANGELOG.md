@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.5
+- Fallback geocoder and distance estimate when routing service is unreachable.
+
 ## 1.6.4
 - Cache geocoding and retry distance calculation; keep previous distance on failure.
 
