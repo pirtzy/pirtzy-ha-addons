@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+- Contacts show name, phone and email on separate labeled lines.
+- Clearer separation between customer cards and contacts.
+
 ## 1.6.2
 - Customer list refreshes immediately after adding or editing, without manual reload.
 

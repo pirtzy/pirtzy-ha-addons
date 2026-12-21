@@ -66,7 +66,9 @@ HTML = """<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 body{font-family:system-ui;background:var(--bg);color:var(--text);margin:0;padding:16px}
 input,textarea,button,select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);width:100%;box-sizing:border-box;margin:4px 0}
 button{background:var(--accent);color:#fff;border:0;cursor:pointer;width:auto;padding:10px 18px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin:10px 0}
+.card{background:var(--surface);border:2px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.contact{border:1px solid var(--border);border-radius:10px;padding:12px;margin:10px 0;line-height:1.7}
+.contact b{color:var(--muted);font-weight:600}
 .chead{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
 .arrow{font-size:20px;color:var(--muted);flex:none}
 dialog{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:20px;width:min(480px,92vw);box-sizing:border-box}
@@ -136,9 +138,11 @@ function render(){const q=document.getElementById('q').value;
 function detailHtml(c){return `<div>
  <p>${c.address||tr('unknownAddress')}</p><p>${c.notes||''}</p>
  <h3>${tr('contacts')}</h3>
- ${(c.contacts||[]).map((p,i)=>`<p><b>${p.name}</b> ${p.role||''}<br><a href="tel:${p.phone}">${p.phone||''}</a> ${p.email||''}<br>
+ ${(c.contacts||[]).map((p,i)=>`<div class="contact"><b>${tr('name')}:</b> ${p.name}${p.role?' · '+p.role:''}<br>
+ <b>${tr('phone')}:</b> <a href="tel:${p.phone}">${p.phone||''}</a><br>
+ <b>${tr('email')}:</b> ${p.email?`<a href="mailto:${p.email}">${p.email}</a>`:''}<br>
  <button class="secondary" onclick="openContact('${c.id}',${i})">${tr('edit')}</button>
- <button class="secondary" onclick="delContact('${c.id}',${i})">${tr('deleteContact')}</button></p>`).join('')}
+ <button class="secondary" onclick="delContact('${c.id}',${i})">${tr('deleteContact')}</button></div>`).join('')}
  <button onclick="openContact('${c.id}',-1)">${tr('addContact')}</button>
  <button class="secondary" onclick="openEditClient('${c.id}')">${tr('editClient')}</button>
  <button onclick="del('${c.id}')" style="background:#c62828">${tr('deleteClient')}</button></div>`}
