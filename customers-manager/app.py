@@ -95,12 +95,22 @@ a{color:var(--link)}.muted{color:var(--muted)}
 <textarea id="notes" data-ph="notes" placeholder="הערות"></textarea>
 <button onclick="add()" data-i18n="addClient">הוסף לקוח</button>
 <button class="secondary" onclick="document.getElementById('newDlg').close()" data-i18n="cancel">ביטול</button></dialog>
+<dialog id="editDlg"><h2 data-i18n="editClient">ערוך לקוח</h2>
+<input id="en" data-ph="company" placeholder="שם החברה"><input id="ea" data-ph="address" placeholder="כתובת">
+<textarea id="enotes" data-ph="notes" placeholder="הערות"></textarea>
+<button onclick="saveEditClient()" data-i18n="save">שמור</button>
+<button class="secondary" onclick="document.getElementById('editDlg').close()" data-i18n="cancel">ביטול</button></dialog>
+<dialog id="contactDlg"><h2 id="contactTitle">איש קשר חדש</h2>
+<input id="cn" data-ph="name" placeholder="שם"><input id="cr" data-ph="role" placeholder="תפקיד/חברה">
+<input id="cp" data-ph="phone" placeholder="טלפון"><input id="ce" data-ph="email" placeholder="אימייל">
+<button onclick="saveContact()" data-i18n="save">שמור</button>
+<button class="secondary" onclick="document.getElementById('contactDlg').close()" data-i18n="cancel">ביטול</button></dialog>
 <script>
 let clients=[],settings={};
 document.getElementById('theme').value=localStorage.getItem('customers-theme')||'system';
 function setTheme(v){localStorage.setItem('customers-theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v}
-const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
-en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
+const I18N={he:{title:'לקוחות',theme:'ערכת נושא',language:'שפה',myDetails:'הפרטים שלי',name:'שם',phone:'טלפון',email:'אימייל',homeAddress:'כתובת בית',workAddress:'כתובת עבודה',saveDistances:'שמור ועדכן מרחקים',search:'חיפוש לקוח',newClient:'לקוח חדש',company:'שם החברה',address:'כתובת',notes:'הערות',addClient:'הוסף לקוח',contacts:'אנשי קשר',fromHome:'מהבית',fromWork:'מהעבודה',missingAddress:'חסרה כתובת',km:'ק"מ',roundTrip:'הלוך ושוב',route:'מסלול',unknownAddress:'כתובת לא ידועה',updateAddress:'עדכון כתובת',saveDistance:'שמור ועדכן מרחק',newContact:'איש קשר חדש',role:'תפקיד/חברה',addContact:'הוסף איש קשר',deleteClient:'מחק לקוח',confirmDelete:'למחוק את הלקוח?',cancel:'ביטול',edit:'ערוך',save:'שמור',editClient:'ערוך לקוח',editContact:'ערוך איש קשר',deleteContact:'מחק איש קשר',confirmDeleteContact:'למחוק את איש הקשר?',system:'מערכת',day:'יום',night:'לילה',blue:'כחול',green:'ירוק',purple:'סגול'},
+en:{title:'Customers',theme:'Theme',language:'Language',myDetails:'My details',name:'Name',phone:'Phone',email:'Email',homeAddress:'Home address',workAddress:'Work address',saveDistances:'Save and update distances',search:'Search customer',newClient:'New customer',company:'Company name',address:'Address',notes:'Notes',addClient:'Add customer',contacts:'contacts',fromHome:'From home',fromWork:'From work',missingAddress:'missing address',km:'km',roundTrip:'round trip',route:'Route',unknownAddress:'Address unknown',updateAddress:'Update address',saveDistance:'Save and update distance',newContact:'New contact',role:'Role/company',addContact:'Add contact',deleteClient:'Delete customer',confirmDelete:'Delete this customer?',cancel:'Cancel',edit:'Edit',save:'Save',editClient:'Edit customer',editContact:'Edit contact',deleteContact:'Delete contact',confirmDeleteContact:'Delete this contact?',system:'System',day:'Day',night:'Night',blue:'Blue',green:'Green',purple:'Purple'}};
 let lang=localStorage.getItem('customers-lang')||'he';
 function tr(k){return I18N[lang][k]||k}
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=tr('title');
@@ -122,18 +132,27 @@ function render(){const q=document.getElementById('q').value;
  .map(c=>`<div class="card"><div class="chead" onclick="toggle('${c.id}')"><div><b>${c.name}</b><div class="muted">${c.address||''} · ${(c.contacts||[]).length} ${tr('contacts')}</div>${dist(c)}</div><span class="arrow">${openId===c.id?'▾':'▸'}</span></div>${openId===c.id?detailHtml(c):''}</div>`).join('')}
 function detailHtml(c){return `<div>
  <p>${c.address||tr('unknownAddress')}</p><p>${c.notes||''}</p>
- ${(c.contacts||[]).map(p=>`<p><b>${p.name}</b> ${p.role||''}<br><a href="tel:${p.phone}">${p.phone||''}</a> ${p.email||''}</p>`).join('')}
- <h3>${tr('updateAddress')}</h3><input id="na" value="${c.address||''}" placeholder="${tr('address')}">
- <button onclick="setAddress('${c.id}')">${tr('saveDistance')}</button>
- <h3>${tr('newContact')}</h3><input id="cn" placeholder="${tr('name')}"><input id="cr" placeholder="${tr('role')}">
- <input id="cp" placeholder="${tr('phone')}"><input id="ce" placeholder="${tr('email')}">
- <button onclick="addContact('${c.id}')">${tr('addContact')}</button>
+ <h3>${tr('contacts')}</h3>
+ ${(c.contacts||[]).map((p,i)=>`<p><b>${p.name}</b> ${p.role||''}<br><a href="tel:${p.phone}">${p.phone||''}</a> ${p.email||''}<br>
+ <button class="secondary" onclick="openContact('${c.id}',${i})">${tr('edit')}</button>
+ <button class="secondary" onclick="delContact('${c.id}',${i})">${tr('deleteContact')}</button></p>`).join('')}
+ <button onclick="openContact('${c.id}',-1)">${tr('addContact')}</button>
+ <button class="secondary" onclick="openEditClient('${c.id}')">${tr('editClient')}</button>
  <button onclick="del('${c.id}')" style="background:#c62828">${tr('deleteClient')}</button></div>`}
+let editClientId=null,contactClientId=null,contactIndex=-1;
+function openEditClient(id){const c=clients.find(x=>x.id===id);editClientId=id;en.value=c.name||'';ea.value=c.address||'';enotes.value=c.notes||'';document.getElementById('editDlg').showModal()}
+function saveEditClient(){const body={action:'edit_client',id:editClientId,name:en.value,address:ea.value,notes:enotes.value};document.getElementById('editDlg').close();post(body)}
+function openContact(id,i){contactClientId=id;contactIndex=i;const c=clients.find(x=>x.id===id);const p=i>=0?(c.contacts||[])[i]:null;
+ document.getElementById('contactTitle').textContent=p?tr('editContact'):tr('newContact');
+ cn.value=p?p.name||'':'';cr.value=p?p.role||'':'';cp.value=p?p.phone||'':'';ce.value=p?p.email||'':'';
+ document.getElementById('contactDlg').showModal()}
+function saveContact(){const contact={name:cn.value,role:cr.value,phone:cp.value,email:ce.value};
+ const body=contactIndex>=0?{action:'edit_contact',id:contactClientId,index:contactIndex,contact}:{action:'contact',id:contactClientId,contact};
+ document.getElementById('contactDlg').close();post(body)}
+function delContact(id,i){if(confirm(tr('confirmDeleteContact')))post({action:'delete_contact',id,index:i})}
 async function post(body){await fetch('api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});load()}
 function saveSettings(){post({action:'settings',settings:{name:sname.value,phone:sphone.value,email:semail.value,home:shome.value,work:swork.value}})}
 function add(){const body={action:'add',name:n.value,address:a.value,notes:notes.value};document.getElementById('newDlg').close();n.value='';a.value='';notes.value='';post(body)}
-function setAddress(id){post({action:'address',id,address:na.value})}
-function addContact(id){post({action:'contact',id,contact:{name:cn.value,role:cr.value,phone:cp.value,email:ce.value}})}
 function del(id){if(confirm(tr('confirmDelete')))post({action:'delete',id})}
 applyLang();load();
 </script></body></html>"""
@@ -168,6 +187,23 @@ class H(BaseHTTPRequestHandler):
             for c in items:
                 if c["id"] == data.get("id"):
                     c.setdefault("contacts", []).append(data["contact"])
+            save(DATA, items)
+        elif action == "edit_client":
+            for c in items:
+                if c["id"] == data.get("id"):
+                    c["name"] = data.get("name", c["name"])
+                    c["address"] = data.get("address", "")
+                    c["notes"] = data.get("notes", "")
+            save(DATA, items); refresh_distances()
+        elif action == "edit_contact":
+            for c in items:
+                if c["id"] == data.get("id") and 0 <= data.get("index", -1) < len(c.get("contacts", [])):
+                    c["contacts"][data["index"]] = data["contact"]
+            save(DATA, items)
+        elif action == "delete_contact":
+            for c in items:
+                if c["id"] == data.get("id") and 0 <= data.get("index", -1) < len(c.get("contacts", [])):
+                    del c["contacts"][data["index"]]
             save(DATA, items)
         elif action == "delete":
             save(DATA, [c for c in items if c["id"] != data.get("id")])

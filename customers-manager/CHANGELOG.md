@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+- Edit and delete contacts, add contact in a dialog.
+- Edit customer in a dialog.
+
 ## 1.4.0
 - Customer cards expand and collapse with an arrow.
 - New customer opens in a dialog from the Add customer button.
