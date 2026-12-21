@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- Disable page caching so interface updates show immediately.
+
 ## 1.6.0
 - Import and export customers as JSON.
 
