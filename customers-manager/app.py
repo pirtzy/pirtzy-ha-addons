@@ -19,6 +19,15 @@ def save(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    if path in (DATA, SETTINGS):
+        try:
+            os.makedirs("/share/customers-manager", exist_ok=True)
+            with open("/share/customers-manager/customers.json", "w", encoding="utf-8") as f:
+                json.dump({"clients": load(DATA, SEED),
+                           "settings": load(SETTINGS, DEFAULT_SETTINGS)},
+                          f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
 
 GEOCACHE = "/data/geocache.json"
 def geocode(address):

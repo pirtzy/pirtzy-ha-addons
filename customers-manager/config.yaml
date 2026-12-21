@@ -1,5 +1,5 @@
 name: Customers Manager
-version: "1.6.7"
+version: "1.6.8"
 slug: customers-manager
 description: רשימת לקוחות עם כרטיס לכל לקוח ואנשי קשר
 arch:
@@ -15,3 +15,4 @@ panel_icon: mdi:account-group
 panel_title: Customers Manager
 map:
   - data:rw
+  - share:rw

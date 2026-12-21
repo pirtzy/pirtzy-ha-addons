@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.8
+- Automatic backup to /share/customers-manager/customers.json on every change, accessible via Samba/File editor and included in HA backups of the share folder.
+
 ## 1.6.7
 - Export works in the Home Assistant mobile app via share sheet or clipboard, since blob downloads are blocked there.
 
